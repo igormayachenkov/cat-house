@@ -24,4 +24,14 @@ exports.tables = {
         primary_key: 'time'
     },
 
+    'fhome'   : {
+        fields:{
+            time:       'BIGINT NOT NULL',
+
+            cold:      'FLOAT',   // cold  camera temperature 
+            frost:     'FLOAT',   // frost camera temperature
+            engine:    'TINYINT', // the engine state
+        }, 
+        primary_key: 'time'
+    },
 };
