@@ -133,7 +133,7 @@ const parseString = (string)=>{
     return string;    
 }
 const sqlString = (string)=>{
-    if(string==null) return "'NULL'";
+    if(string==null) return "NULL";
     return "'"+string+"'";    
 }
 
