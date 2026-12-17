@@ -28,9 +28,10 @@ exports.tables = {
         fields:{
             time:       'BIGINT NOT NULL',
 
-            cold:      'FLOAT',   // cold  camera temperature 
-            frost:     'FLOAT',   // frost camera temperature
-            engine:    'TINYINT', // the engine state
+            cold:      'FLOAT',       // cold  camera temperature 
+            frost:     'FLOAT',       // frost camera temperature
+            engine:    'TINYINT',     // the engine state
+            event:     'VARCHAR(255)',// event 
         }, 
         primary_key: 'time'
     },

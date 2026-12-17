@@ -17,5 +17,6 @@ CREATE TABLE fhome (
     time BIGINT NOT NULL PRIMARY KEY,
     cold     FLOAT,
     frost    FLOAT,
-    engine   TINYINT
+    engine   TINYINT,
+    event    VARCHAR(255)
 );

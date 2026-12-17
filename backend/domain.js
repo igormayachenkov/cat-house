@@ -1,10 +1,11 @@
 exports.processRequest = async function(socket, bodyBuffer){
     // PARSE and VERIFY REQUEST (body : Buffer)
     // tempA:7.50 tempTarget:7.00 heating:0 tempB:1.81
-    let success = false
     const time = new Date().getTime()
     const body  = bodyBuffer.toString('utf8', 0, 160)// limit body size
         .replace(/\r|\n/g," ")
+        // .replace(/\r/g,"CR")
+        // .replace(/\n/g,"LF")
     const ip = socket.remoteAddress?.replace(/^.*:/, '')
 
     //-------------------------------------------------------------------
@@ -15,14 +16,17 @@ exports.processRequest = async function(socket, bodyBuffer){
         if(parts.length<1) throw "wrong data"
 
         switch(parts[0]){
+            // HTTP REQUESTS FROM FRONTEND
+            case "GET":   result = parseGET(time,parts); break;
+
+            // SAVE DATA REQUESTS from devices
             case "fhome": result = parseFridgeHome(time,parts); break;
             default:      result = parseCathouse  (time,parts); break;
         }
 
-        success = true
     }catch(e){
         result = {
-            responce : "13", // Incorrect request
+            response : "13", // Incorrect request
             // Save the hacker
             sql : `INSERT INTO hackers (time,ip,body) VALUES(${time},'${ip}','${body}')`
         }
@@ -31,41 +35,46 @@ exports.processRequest = async function(socket, bodyBuffer){
     //-------------------------------------------------------------------
     // PROCESS the parsing result
     // SAVE IN THE DATABASE
-    try{
-        await db.query(result.sql);
-    }catch(e){
-        console.log('db saving error, sql: '+result.sql)
+    if(result.sql){
+        try{
+            await db.query(result.sql);
+        }catch(e){
+            console.log('db saving error, sql: '+result.sql)
+        }
     }
 
     //  WRITE RESPONSE
-    socket.write(result.responce);
+    if(result.response)
+        socket.write(result.response);
 
     // LOG REQUEST
     console.log(
         new Date(time).toISOString()+" "
         + ip.padStart(15, ' ') +"  "
         + body.toString()
-        + (success ? (' => '+result.responce) : "")
+        + (result.log ? (' => '+result.log) : "")
     )
 }
 
 // data ex: fhome 5.3 -21.9 1
 const parseFridgeHome = (time,parts)=>{
-    if(parts.length!=4) throw "wrong data"
+    if(parts.length!=5) throw "wrong data"
 
-    const cold   = parseFloat(parts[1])
-    const frost  = parseFloat(parts[2])
-    const engine = parseInt  (parts[3])
+    const cold   = parseFloat (parts[1])
+    const frost  = parseFloat (parts[2])
+    const engine = parseInt   (parts[3])
+    const event  = parseString(parts[4])
 
     // Save in the database
     sql = 
-        `INSERT INTO fhome (time,cold,frost,engine) `
-        + `VALUES(${time},${cold},${frost},${engine})`
+        `INSERT INTO fhome (time,cold,frost,engine,event) `
+        + `VALUES(${time},${cold},${frost},${engine},${sqlString(event)})`
 
-    // Set responce
-    responce = "1"
+    // Set response
+    if(event) response = event
+    else      response = "OK"
 
-    return {sql:sql, responce:responce}
+    return {sql:sql, response:response, log:response}
 }
 
 const parseCathouse = (time,parts)=>{
@@ -85,13 +94,26 @@ const parseCathouse = (time,parts)=>{
         `INSERT INTO sensors (time,ip,tempA,tempTarget,heating,tempB,reason) `
         + `VALUES(${time},'${ip}',${data.tempA},${data.tempTarget},${data.heating},${data.tempB},${reason})`
 
-    // Set responce
-    responce = "7"
+    // Set response
+    response = "7"
 
-    return {sql:sql, responce:responce}
+    return {sql:sql, response:response, log:response}
 }
 
 //-----------------------------------------------------------------------------------
+// HTTP HANDLERS
+const parseGET = (time,parts)=>{
+    let response = "HTTP/1.1 200 Success\r\n"
+                 + "Content-Type: text/plain\r\n"
+                 + "\r\n"
+                 + "Success"
+                 + "\r\n"
+
+    return {response:response, log:"Success"}
+}
+
+//-----------------------------------------------------------------------------------
+// Helpers
 const parseFloat = (string)=>{
     const value = Number.parseFloat(string);  
     if(Number.isNaN(value)) throw "w";
@@ -106,7 +128,14 @@ const readValue = (string, name, parseFun, data)=>{
     // Write to the data object
     data[name] = value
 }
-
+const parseString = (string)=>{
+    if(string=='null') return null;
+    return string;    
+}
+const sqlString = (string)=>{
+    if(string==null) return "'NULL'";
+    return "'"+string+"'";    
+}
 
 
 // socket.write("HTTP/1.1 200 OK\n");
